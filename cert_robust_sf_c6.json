@@ -1,0 +1,37 @@
+{
+  "ok": true,
+  "theorem": "robust_sunflower_lemma_and_q_spread_threshold",
+  "c": 6,
+  "c_ln_upper": "8.6562",
+  "budget": "1.0",
+  "float_free": true,
+  "precision_digits": 60,
+  "method": "halving_tree_legal_path_dp_plus_exact_geom_sum_cdf",
+  "L_tail": "4.8",
+  "theta_tail": "1.8",
+  "m0_tail": "0.24",
+  "alpha_tail": "0.65",
+  "C_prod_hi": "8.6499915449",
+  "S64_tail_hi": "0.5926168208",
+  "log2_C_prod_hi": "3.11269872",
+  "x_slack_lo": "0.07075041",
+  "J0": 28,
+  "S0_exact_hi": "27.6825947",
+  "exact_k_range": [
+    2,
+    69
+  ],
+  "dyadic_J_range": [
+    7,
+    27
+  ],
+  "total_boxes": 841,
+  "max_pr_over_eps": "0.99989066",
+  "worst_box": [
+    "J=7a",
+    "0.498028",
+    "0.511862",
+    "0.99989066"
+  ],
+  "elapsed_s": 262.23
+}
