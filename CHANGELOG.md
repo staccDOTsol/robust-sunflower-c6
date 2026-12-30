@@ -2,6 +2,12 @@
 
 All notable changes to `staccDOTsol/robust-sunflower-c6` are recorded here in reverse chronological order.
 
+## 2026-12-30 · Local P0 backfill
+
+- Added the Lean 4.37.1 gate for the original modules and V2–V5, with exact axiom sets and statement checks. V5 gives c ≤ 3.995484453094503844481789.
+- Replaced the release calculation with outward enclosures and a pointwise minimum before high-rank delays. The corrected replay covers 1,396 boxes. The 841-box record below applies only to the historical release.
+- Added the [self-hosted workflow](.github/workflows/lean-and-companion-ci.yml) and [local verification report](P0_FIX_RESULT.md).
+
 ## 2026-12-29T16:19Z - Initial release (`c <= 6`, full Halving-Tree DP)
 
 - **Summary:** Published explicit constant `c <= 6` (`c_ln <= 8.6562`) for the Robust Sunflower Lemma (`arXiv:2509.14790` Lemma 2) and `q`-spread threshold theorem for all `k >= 1, gamma in (0, 1), eps in (0, 1)`.

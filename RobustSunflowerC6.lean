@@ -9,10 +9,10 @@ soundness for the explicit Robust Sunflower Lemma (c <= 6):
 
   Theorem (Robust Sunflower Lemma, explicit constant c <= 6, base-2 log):
     For all integers k >= 1, all gamma in (0, 1), and all eps in (0, 1),
-    every family F of at least (6 * log2(k / eps) / gamma)^k finite sets,
+    every family F of at least max(2, (6 * log2(k / eps) / gamma)^k) distinct sets,
     each of size at most k, contains a (gamma, eps)-robust sunflower.
 
-  Natural log equivalent: c_ln <= 8.6562 (6 / ln 2 <= 8.656170245).
+  Natural log equivalent: c_ln <= 8.6562 (6 / ln 2 <= 8.656170246).
   Refines Anup Rao, "The Story of Sunflowers" (arXiv:2509.14790, Sep 2025),
   Lemma 2 (which states an unspecified universal constant c > 1 for eps <= 1/2).
 

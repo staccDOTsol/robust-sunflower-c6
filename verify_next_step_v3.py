@@ -1,0 +1,136 @@
+"""Check the complete standalone V3 source and audit named declarations in memory."""
+
+from collections import Counter
+from hashlib import sha256
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parent
+LEAN = ["lean"]
+ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
+ENTRY = {"spread_400", "sunflower_400", "Price", "RealPrice", "charge_step",
+         "contract_step", "high_loss", "low_step", "legacy_tail", "legacy_524", "family_tail",
+         "spread_threshold", "real_threshold",
+         "robust_sunflower", "robust_nonempty", "success_iff", "wins_coupled"}
+
+
+# Check all three entry points against literal power comparisons.
+STATEMENTS = """
+namespace RobustSunflowerC6.Bridge
+open Sampling
+variable {α : Type} [DecidableEq α] {X : List α} {H : List (List α)}
+
+example {k a b P Q e f : Nat}
+    (hx : X.Nodup) (hH : Bounded X H k) (hF : 0 < H.length)
+    (hs : QSpread a b H) (hk : 1 ≤ k)
+    (ha : 0 < a) (hb : 0 < b) (hq : 0 < Q) (hp : P ≤ Q)
+    (he : 0 < e) (hef : e < f)
+    (h : P = Q ∨ (k*f)^(4*Q*a) ≤ 2^(P*b)*e^(4*Q*a)) :
+    f * avg P Q X (fail H) < e * Q^X.length :=
+  spread_threshold hx hH hF hs hk ha hb hq hp he hef h
+
+example {k : Nat} {q p ε : UnitCut}
+    (hx : X.Nodup) (hH : Bounded X H k) (hF : 0 < H.length)
+    (hs : ∀ a b, 0 < a → a < b → q.upper a b → QSpread a b H)
+    (hk : 1 ≤ k) (he : ε.lower 0 1) (he' : ε.upper 1 1)
+    (ht : ∀ P Q, P < Q → p.upper P Q →
+      ∃ a b e f, 0 < a ∧ a < b ∧ q.upper a b ∧ 0 < e ∧ ε.lower e f ∧
+        (k*f)^(4*Q*a) ≤ 2^(P*b)*e^(4*Q*a)) :
+    (failureCut p X H).Less ε :=
+  spread_400 hx hH hF hs hk he he' ht
+
+example {k : Nat} {γ ε : UnitCut}
+    (hx : X.Nodup) (hH : Bounded X H k) (hf : Simple H)
+    (hF : 1 < H.length) (hk : 1 ≤ k) (he : ε.lower 0 1) (he' : ε.upper 1 1)
+    (ht : ∀ P Q, P < Q → γ.upper P Q →
+      ∃ a b e f, 0 < a ∧ a < b ∧ (rootCut H.length k).upper a b ∧ 0 < e ∧ ε.lower e f ∧
+        (k*f)^(4*Q*a) ≤ 2^(P*b)*e^(4*Q*a)) :
+    ∃ c, c.Nodup ∧ c.length ≤ k ∧
+      (∀ x : α, x ∈ c ↔ ∀ s ∈ H, c ⊆ s → x ∈ s) ∧
+      (∃ S ∈ H, ∃ T ∈ H, c ⊆ S ∧ c ⊆ T ∧ ¬(S ⊆ T ∧ T ⊆ S)) ∧
+      (failureCut γ X (link H c)).Less ε :=
+  sunflower_400 hx hH hf hF hk he he' ht
+
+end RobustSunflowerC6.Bridge
+"""
+
+
+def declarations(source):
+    # This file uses one named namespace per section, without nesting.
+    ns = None
+    code = re.sub(r"/-.*?-/|--[^\n]*", "", source, flags=re.S)
+    if re.search(r"\b(?:sorry|admit|native_decide|sorryAx|unsafe|axiom|import|opaque)\b", code):
+        raise SystemExit("Excluded keyword in Lean source")
+    for line in code.splitlines():
+        if line.startswith("namespace "):
+            if ns:
+                raise SystemExit("Unexpected nesting")
+            ns = line.split()[1]
+        if line.startswith("end "):
+            if ns != line.split()[1]:
+                raise SystemExit("Mismatched namespace")
+            ns = None
+        m = re.match(r"^(private )?(theorem|def|abbrev|structure) (\S+)", line)
+        if m:
+            if not ns:
+                raise SystemExit("Unscoped declaration")
+            yield ns + "." + m[3], m[2], bool(m[1])
+
+
+def main():
+    if not __debug__ or len(sys.argv) != 1:
+        raise SystemExit(f"usage: python3 -I -B {Path(__file__).name}")
+    version = subprocess.check_output(LEAN + ["--short-version"], cwd=ROOT, text=True).strip()
+    commit = subprocess.check_output(LEAN + ["--githash"], cwd=ROOT, text=True).strip()
+    if version != "4.37.1" or commit != "6be762c4573d467cf3159beda61a8e74cc269a36":
+        raise SystemExit("Expected Lean 4.37.1")
+    print(f"Lean {version} ({commit})", flush=True)
+    path = ROOT / "RobustSunflowerV3.lean"
+    data = path.read_bytes()
+    source = data.decode("utf-8")
+    items = list(declarations(source))
+    if len(items) != 311 or sum(kind == "theorem" for _, kind, _ in items) != 222:
+        raise SystemExit("Expected 311 declarations including 222 theorems")
+    names = {name for name, _, _ in items}
+    if len(items) != len(names) or not all("RobustSunflowerC6.Bridge." + n in names for n in ENTRY):
+        raise SystemExit("Missing entry point or duplicate name")
+    counts = Counter()
+    proofs = Counter()
+    checks = "".join(f"#print axioms {name}\n" for name, _, _ in items)
+    print(f"SHA-256 {sha256(data).hexdigest()}  {path.name}", flush=True)
+    proc = subprocess.run(LEAN + ["-DautoImplicit=false", "-DwarningAsError=true",
+                                 "-j8", "-t0", "--stdin"], cwd=ROOT,
+                          input=source + STATEMENTS + checks, text=True,
+                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+
+    lines = proc.stdout.splitlines()
+    if proc.returncode or len(lines) != len(items):
+        print(proc.stdout, end="")
+        raise SystemExit("Build or declaration count failed")
+    for (name, kind, local), line in zip(items, lines):
+        printed, sep, result = line.partition("' ")
+        if not sep or printed.removeprefix("'_private._stdin.0.").removeprefix("'") != name:
+            raise SystemExit(f"Expected {name}, got {line}")
+        if result == "does not depend on any axioms":
+            deps = set()
+        else:
+            m = re.fullmatch(r"depends on axioms: \[(.+)\]", result)
+            if not m or not (deps := set(m[1].split(", "))) <= ALLOWED:
+                raise SystemExit(f"Unexpected dependency in {line}")
+        if name.rsplit(".", 1)[-1] in {"spread_threshold", "spread_400", "sunflower_400"}:
+            print(line)
+        if kind == "theorem":
+            counts[local] += 1
+            proofs[", ".join(sorted(deps)) or "none"] += 1
+    if path.read_bytes() != data:
+        raise SystemExit("Source changed during verification")
+    print(f"PASS {counts[False]} public + {counts[True]} private theorems, {len(items)} declarations")
+    print(f"Checked {STATEMENTS.count('example ')} literal statement comparisons")
+    for name, n in sorted(proofs.items()):
+        print(f"{n} theorems using {name}")
+
+
+if __name__ == "__main__":
+    main()

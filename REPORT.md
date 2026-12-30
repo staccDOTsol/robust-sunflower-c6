@@ -1,6 +1,10 @@
 > Support independent formalization work (one-time or monthly): https://github.com/sponsors/staccDOTsol
 
-# Explicit Constant `c <= 6` for the Robust Sunflower Lemma & Spread Threshold
+# Coefficient-6 calculation and proof scope
+
+The [V5 proof](RobustSunflowerV5.lean) gives **c ≤ 3.995484453094503844481789**.
+See the [V5 result](NEXT_STEP_RESULT_V5.md) and the [local verification report](P0_FIX_RESULT.md).
+This earlier calculation uses c = 6. Its Decimal certificate is independent of V2–V5.
 
 Author: `@staccoverflow`
 Date: 2026-12-29
@@ -18,18 +22,18 @@ Date: 2026-12-29
 > all `gamma in (0, 1)`, and **all `eps in (0, 1)`** (without restricting to
 > `eps <= 1/2`), every family `F` of at least
 >
-> `(6 * log2(k / eps) / gamma)^k`
+> `max(2, (6 * log2(k / eps) / gamma)^k)`
 >
-> finite sets of size at most `k` contains a `(gamma, eps)`-robust sunflower.
+> distinct finite sets of size at most `k` contains a `(gamma, eps)`-robust sunflower.
 
 - Base-2 log constant: **`c <= 6`**
-- Natural log equivalent: **`c_ln <= 8.6562`** (`6 / ln 2 <= 8.656170245`)
+- Natural log equivalent: **`c_ln <= 8.6562`** (`6 / ln 2 <= 8.656170246`)
 - **Prior art:** Anup Rao, *"The Story of Sunflowers"* (`arXiv:2509.14790`,
   Sep 2025, Lemma 2) states the Robust Sunflower Lemma with an unspecified
   universal constant `c > 1` for `eps <= 1/2`. Our result gives the explicit
   constant **`c <= 6`** valid for **all `k >= 1, gamma in (0, 1), eps in (0, 1)`**.
 
-## Why `c = 6` Beats Park-Pham `K = 7`
+## Cover budget
 
 In the general Park-Pham / Kahn-Kalai theorem (`not q-small`), `cost(F, q) > 1/2`,
 capping the total Markov budget along any legal halving path at **`0.500`**.
@@ -39,46 +43,36 @@ every cover `U` of `F` satisfies:
 
 `|F| <= sum_{u in U} |F_u| <= sum_{u in U} q^{|u|} |F|`,
 
-so **`cost(F, q) >= 1.000`** (proved in `RobustSunflowerC6.lean::q_spread_cost_ge_one`).
+so **`cost(F, q) >= 1.000`**. The original `q_spread_cost_ge_one` proves the
+cancellation step. [SpreadCover.lean](SpreadCover.lean) proves the incidence bound.
 That **doubles** our total Markov budget from `0.500` to **`1.000`**, cutting
 every `rho_l = E_l / M_l` in half and squaring `exp(-L * m_0)` at `l = 1`.
 
-## Zero-Gap Certification Summary (`cert_robust_sf_c6.json`)
+## Corrected numerical check at c = 6
 
-Verified end-to-end by [certify_robust_sf_c6.py](file:///Users/stacc/.gemini/antigravity/scratch/helium_robust_sunflower/certify_robust_sf_c6.py)
-using Python stdlib `decimal` at 60-digit precision with explicit directed
-rounding (`ROUND_FLOOR` / `ROUND_CEILING`), **zero IEEE-754 `float` anywhere**
-(even in JSON metadata), and **FULL Halving-Tree DP over all legal transitions
-`l_{i+1} <= floor(l_i / 2)` in every case** (zero greedy-path assumption;
-`215.57s`, `ok: true`, `float_free: true`, **`841` certified boxes**,
-`max_pr_over_eps = 0.99989066 < 1.0`):
+[The Python certificate](certify_robust_sf_c6.py) uses 60-digit Decimal enclosures.
+It checks 1,396 boxes, with a maximum failure-to-tolerance ratio below
+0.998401 at J = 7a. [The saved output](cert_robust_sf_c6.json) gives the
+full precision bounds and the worst box. The gate regenerates every box before comparing the summary.
 
-- **Case 0 (`k = 1`, all `eps in (0, 1)`):** singletons with `|F| >= 1/q` give
-  `Pr[fail] <= exp(-6 * log2(1/eps)) = eps^(6 / ln 2) < eps` (`6 / ln 2 >= 8.65617`).
-- **Case 1 (`2 <= k <= 69`, all `eps in (0, 1)`):** FULL Halving-Tree exact
-  legal-path survival-CDF / MGF DP over ALL legal paths from `k` to `0`
-  (`549` boxes for `k = 2..64`, `max_pr_over_eps = 0.99969826`).
-- **Case 2 (`J = ceil(log2 k) in [7, 27]`, all `k in [70, 2^27]`, all `eps in (0, 1)`):**
-  Halving-Tree exact legal-path survival-CDF / MGF DP over `s in {0..64}`
-  (exact `j = 7, 8` bounds, universal `4^t / 2` for `j >= 9`), with exact splits
-  `J = 7a (70..127, nlev = 7)` (`43` boxes, `0.99989066` at `[0.498028, 0.511862]`),
-  `J = 7b (128, nlev = 8)` (`10` boxes, `0.98334487`),
-  `J = 8a (129..255, nlev = 8)` (`28` boxes, `0.99953172`),
-  `J = 8b (256, nlev = 9)` (`9` boxes, `0.94053660`),
-  and `J = 9..27` (`J = 27` in `1` box, `0.25393323`).
-- **Case 3 (`J >= 28`, all `k > 2^27`, all `eps in (0, 1)`):**
-  1-line halving-tree MGF tail (`L_tail = 4.8, theta = 1.8, m0 = 0.24, m_hi = 0.02,
-  alpha = 0.65, budget = 1.0`, exact `j = 7` + universal `j >= 8` with ratio
-  `2 * (4/4.8)^64 <= 0.5`, `S64 <= 0.5926168208`, `C_prod <= 8.6499915449`,
-  `log2 C_prod <= 3.11269872`, `x_slack >= 0.07075041 > 0`, **`J_0 = 27.6825947 < 28`**).
+- For k = 1 the exponential estimate applies to singletons. An empty edge succeeds immediately.
+- For k = 2 through 69 the computation considers all permitted halving children.
+- For J = 7 through 27 the calculation uses a pointwise minimum over lower ranks before adding high-rank delays. At J = 7 and 8 it separates the final power of two in each interval.
+- For J ≥ 28 the moment bound uses L = 4.8, θ = 1.8, m₀ = 0.24 and a high-rank budget of 0.02. Directed bounds give S64 ≤ 0.5926168209, C_prod ≤ 8.6499915450, log₂ C_prod ≤ 3.11269873, x_slack ≥ 0.07075041 and S₀ ≤ 27.68259471.
 
 ## Standalone Lean `4.37.1` Core Formalization (`RobustSunflowerC6.lean`)
 
-[RobustSunflowerC6.lean](file:///Users/stacc/.gemini/antigravity/scratch/helium_robust_sunflower/RobustSunflowerC6.lean)
-(`147L`, `5,689B`, `0` imports, `0` errors, **`0` warnings**, `0` `sorry`,
+[RobustSunflowerC6.lean](RobustSunflowerC6.lean)
+(`0` imports, `0` errors, **`0` warnings**, `0` `sorry`,
 `0` `native_decide`): **`10/11` theorems depend on ZERO axioms**
 (`q_spread_cost_ge_one`, `budget_split_exact`, `geom_tail_ratio_ok`,
 `rho_0_taylor_terms_lb`, `rho_0_taylor_lt`, `x_slack_positive_exact`,
 `log2_18_gt_11_13`, `x_slack_rational_exact`, `C_prod_log2_lt_13_4`,
 `halving_tree_dp_sound`); **`1/11` std-3** (`J0_tail_all_J_ge_29`, proving
 `11 * J >= 312` for all `J >= 29`).
+
+
+The C6 core checks a rational inequality for J ≥ 29 and the logarithm comparison at
+8.65. The numerical calculation derives J₀ = 28 from an upper bound on S₀.
+The core does not replay the finite boxes or prove that transition. See the
+[reproduction instructions](README.md#verify-the-checkout) for the separate checks.
